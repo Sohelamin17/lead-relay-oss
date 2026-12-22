@@ -26,3 +26,15 @@ jobs:
       - run: python check_demo.py
       - run: docker build -t relay . && docker run --rm relay demo
       - run: coverage run --source=relay,adapters -m unittest && coverage report --fail-under=70
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Sohelamin17/lead-relay-oss' && github.event.head_commit.message == 'Release Lead Relay OSS v0.1.0'
+    needs: [test, smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish tested version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.1.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Lead Relay OSS v0.1.0" --notes "First public preview. SQLite queue, signed HTTPS webhooks, Google Sheets, Telegram and WhatsApp adapters, CSV export and Docker. [Try the simulated dashboard](https://sohelamin17.github.io/lead-relay-oss/). Provider requests were tested with mocks. Use synthetic data and one worker per database. See API.md for configuration and limits."

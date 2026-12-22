@@ -1,10 +1,14 @@
 # Lead Relay OSS
 
-![Tests](https://github.com/Sohelamin17/lead-relay-oss/actions/workflows/tests.yml/badge.svg) ![Coverage gate](https://img.shields.io/badge/coverage_gate-70%25-116b58)
+![Tests](https://github.com/Sohelamin17/lead-relay-oss/actions/workflows/tests.yml/badge.svg) ![v0.1.0 coverage](https://img.shields.io/badge/v0.1.0_coverage-78%25-116b58)
 
 [Try the interactive demo](https://sohelamin17.github.io/lead-relay-oss/) · [Integration guide](API.md) · [Roadmap](ROADMAP.md) · [Feedback](https://github.com/Sohelamin17/lead-relay-oss/issues/new/choose)
 
 The demo simulates delivery locally. The Python worker handles real requests. Set a separate database per destination. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
+
+[![Deploy static demo to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/Sohelamin17/lead-relay-oss)
+
+Optional deployment requires a Netlify account. Choose a free plan only, skip paid options and never add provider tokens. For GitHub Pages see [deployment steps](API.md).
 
 A small SQLite outbox for forwarding form enquiries to one HTTPS webhook.
 When a form retries the same event, Lead Relay queues it once. If the

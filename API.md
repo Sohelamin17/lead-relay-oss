@@ -2,6 +2,9 @@
 
 ## One-click demo deployment
 
+[Open the hosted demo](https://sohelamin17.github.io/lead-relay-oss/). For automatic redeployment on each push after initial setup, follow these steps.
+
+
 [Create a fork](https://github.com/Sohelamin17/lead-relay-oss/fork).
 In the public fork choose Settings → Pages → Deploy from a branch → main → / (root)
 and click Save. Only the static simulator runs on Pages. Never publish a database or
