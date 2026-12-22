@@ -15,3 +15,14 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m unittest -v
       - run: python relay.py demo
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install coverage playwright
+      - run: python check_demo.py
+      - run: docker build -t relay . && docker run --rm relay demo
+      - run: coverage run --source=relay,adapters -m unittest && coverage report --fail-under=70

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lead Relay · Delivery lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f0;color:#152f2d;font:15px/1.5 system-ui}header,main,footer{max-width:1080px;margin:auto;padding:22px}header,footer,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{font-size:20px;font-weight:750}a{color:inherit;font-size:14px;text-underline-offset:4px}i{font-style:normal;background:#bcf680;padding:7px 11px;border-radius:10px;margin-right:8px}section,article{border-radius:22px;padding:26px;background:white;border:1px solid #dce3da}section{background:#103d39;color:white;position:relative;overflow:hidden;padding:38px}svg{position:absolute;right:0;top:0;height:100%;width:40%;opacity:.86}h1{font-size:clamp(32px,5vw,55px);line-height:1.05;letter-spacing:-.05em;margin:14px 0}p{margin:8px 0 20px}section p{color:#d1e4dd;max-width:55%}small{letter-spacing:.12em;font:700 12px monospace;color:#c6ff91}button,select{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid #ccd7d1;border-radius:11px;padding:11px 15px;font-weight:600}button:hover{box-shadow:0 2px 6px #0002;transform:translateY(-1px)}button:disabled{opacity:.45;cursor:default}#add{background:#c6ff91;color:#15362e;border:none}section nav{justify-content:start;position:relative}section select{color:#15362e}aside{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}aside article{padding:18px 22px;color:#57716c}strong{display:block;font-size:34px;color:#123c38}h2{margin:0;font-size:22px}table{border-collapse:collapse;width:100%;text-align:left;margin-top:14px}td,th{padding:14px 5px;border-top:1px solid #e5ece6}th,footer{font-size:13px;color:#58716a}td:first-child{font-family:monospace}span{padding:5px 10px;font-size:13px;font-weight:650;border-radius:15px;background:#dcf7dc;color:#156446}.Pending{background:#fff0ce;color:#8b500a}.Failed{background:#ffe3df;color:#a23124}#msg{background:#ecf4ee;padding:12px;border-radius:10px;margin:16px 0 0}#retry{background:#134941;color:white}details{margin-top:18px}summary{cursor:pointer;font-weight:bold}@media(max-width:700px){svg{display:none}section p{max-width:none}section,article{padding:18px}main,header,footer{padding:12px}aside{grid-template-columns:1fr 1fr;gap:8px}aside article{padding:10px 15px}td,th{font-size:12px;padding:13px 2px}button,select{font-size:13px;padding:11px}span{padding:4px;font-size:12px}header{font-size:17px}}
+</style>
+<header><div><i>↗</i> Lead Relay</div><a href="https://github.com/Sohelamin17/lead-relay-oss">View source ↗</a></header>
+<main><section><svg viewBox="0 0 360 240" aria-hidden="true"><g fill="none" stroke="#70b8a3" stroke-width="2"><path d="M0 55H80Q100 55 110 80T150 120H355M0 185H80Q100 185 110 160T150 120M30 120H150"/><circle cx="212" cy="120" r="76" stroke-dasharray="4 8"/><circle cx="212" cy="120" r="55"/></g><g fill="#c6ff91"><circle cx="212" cy="120" r="34"/><circle cx="80" cy="55" r="6"/><circle cx="50" cy="185" r="6"/><circle cx="320" cy="120" r="6"/></g><path d="M198 120l10 10 18-22" fill="none" stroke="#103d39" stroke-width="6"/></svg>
+<small>INTERACTIVE DEMO / SAMPLE DATA</small><h1>Follow an enquiry.</h1><p>Choose a destination and send a sample. Simulate a timeout, then retry it. Everything stays in this tab.</p>
+<nav><select id="target" aria-label="Destination"><option>Webhook</option><option>Sheets</option><option>Telegram</option><option>WhatsApp</option></select><button id="add">+ Send sample</button></nav></section>
+<aside id="counts"></aside>
+<article><div class="row"><h2>Delivery log</h2><nav><button id="csv">Export CSV ↓</button><button id="reset">Reset</button></nav></div>
+<p id="msg" role="status"></p>
+<table><thead><tr><th>Event</th><th>Destination</th><th>Attempts</th><th>Status</th></tr></thead><tbody id="log"></tbody></table>
+<nav><button id="dup">Repeat latest ID</button><button id="fail">Simulate timeout</button><button id="retry">Retry pending</button></nav>
+<details><summary>How does this compare to the worker?</summary><p>This browser simulation skips wait times. The Python worker uses a separate SQLite queue for each destination. Run send periodically. Retries become eligible after 30, 60, 120 and 240 seconds. A fifth failure stops retries. A remote service may still receive duplicates after a lost response.</p></details></article></main>
+<footer>Lead Relay OSS · MIT · No live messages<a href="https://github.com/Sohelamin17/lead-relay-oss/issues/new/choose">Give feedback ↗</a></footer>
+<script>
+const el=id=>document.getElementById(id)
+let rows,dups
+function draw(message){
+ el('msg').textContent=message
+ const pending=rows.filter(r=>r[3]==='Pending').length
+ el('retry').disabled=!pending
+ el('counts').innerHTML=['Events','Sent','Pending','Duplicates'].map((s,i)=>'<article>'+s+'<strong>'+[rows.length,rows.length-pending,pending,dups][i]+'</strong></article>').join('')
+ el('log').innerHTML=rows.map(([id,target,n,status])=>'<tr><td>'+id+'</td><td>'+target+'</td><td>'+n+'</td><td><span class="'+status+'">'+status+'</span></td></tr>').join('')
+}
+function reset(){rows=[['LR-103','Webhook',1,'Pending'],['LR-102','Sheets',1,'Sent'],['LR-101','Telegram',2,'Sent']];dups=0;el('target').selectedIndex=0;draw('LR-103 timed out. Try “Retry pending” to deliver it.')}
+function add(fail){let id='LR-'+(101+rows.length);rows.unshift([id,el('target').value,1,fail?'Pending':'Sent']);draw(id+(fail?' timed out. Saved for retry.':' delivered in the simulation.'))}
+el('add').onclick=()=>add(false)
+el('fail').onclick=()=>add(true)
+el('dup').onclick=()=>{dups++;draw(rows[0][0]+' already exists. No new delivery.')}
+el('retry').onclick=()=>{for(let r of rows)if(r[3]==='Pending'){r[2]++;r[3]='Sent'}draw('All pending samples delivered. No duplicates added.')}
+el('reset').onclick=reset
+el('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['event,destination,attempts,status\n'+rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='relay-samples.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+reset()
+</script></html>

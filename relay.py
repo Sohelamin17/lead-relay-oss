@@ -5,8 +5,8 @@ import os
 import re
 import sqlite3
 import time
-import urllib.request
-from urllib.parse import urlsplit
+import sys
+from adapters import destination, export
 
 
 def connect(path):
@@ -38,24 +38,10 @@ def enqueue(db, item):
         return "duplicate"
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args):
-        return None
-
-
 def webhook(url):
-    parts = urlsplit(url)
-    if parts.scheme != "https" or not parts.hostname or parts.username is not None:
-        raise ValueError("Set RELAY_URL to a trusted HTTPS webhook")
-    client = urllib.request.build_opener(NoRedirect)
-
-    def send(key, body):
-        req = urllib.request.Request(url, data=body.encode(), headers={
-            "Content-Type": "application/json", "Idempotency-Key": key})
-        with client.open(req, timeout=10) as response:
-            if not 200 <= response.status < 300:
-                raise OSError("Unexpected status")
-    return send
+    if not url.startswith("https://"):
+        raise ValueError("Expected HTTPS")
+    return destination("webhook", url)
 
 
 def drain(db, send, now=None):
@@ -83,14 +69,24 @@ def status(db):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", default="relay.db")
-    parser.add_argument("command", choices=["add", "send", "status", "demo"])
+    parser.add_argument("command", choices=["add", "send", "status", "demo", "csv"])
     args = parser.parse_args()
     db = connect(":memory:" if args.command == "demo" else args.db)
     try:
         if args.command == "add":
             print(enqueue(db, json.loads(input())))
         elif args.command == "send":
-            drain(db, webhook(os.getenv("RELAY_URL", "")))
+            kind = os.getenv("RELAY_TARGET", "webhook")
+            sender = destination(kind)
+            with db:
+                db.execute("CREATE TABLE IF NOT EXISTS config (id INTEGER PRIMARY KEY, target TEXT)")
+                db.execute("INSERT OR IGNORE INTO config VALUES (1,?)", (kind,))
+                if db.execute("SELECT target FROM config WHERE id=1").fetchone()[0] != kind:
+                    raise ValueError("Use a separate database per destination")
+            drain(db, sender)
+        elif args.command == "csv":
+            export(db, sys.stdout)
+            return
         elif args.command == "demo":
             item = {"id": "demo-1", "email": "demo@example.org"}
             print(enqueue(db, item), enqueue(db, item))

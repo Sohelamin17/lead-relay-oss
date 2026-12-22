@@ -1,5 +1,11 @@
 # Lead Relay OSS
 
+![Tests](https://github.com/Sohelamin17/lead-relay-oss/actions/workflows/tests.yml/badge.svg) ![Coverage gate](https://img.shields.io/badge/coverage_gate-70%25-116b58)
+
+[Try the interactive demo](https://sohelamin17.github.io/lead-relay-oss/) · [Integration guide](API.md) · [Roadmap](ROADMAP.md) · [Feedback](https://github.com/Sohelamin17/lead-relay-oss/issues/new/choose)
+
+The demo simulates delivery locally. The Python worker handles real requests. Set a separate database per destination. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
+
 A small SQLite outbox for forwarding form enquiries to one HTTPS webhook.
 When a form retries the same event, Lead Relay queues it once. If the
 destination times out, the next worker run can retry it after a delay.
@@ -24,7 +30,7 @@ directory and restrict permissions before creating the database.
 umask 077
 echo '{"id":"contact-001","email":"test@example.org"}' | python relay.py add
 python relay.py status
-# Set RELAY_URL securely in the environment before sending.
+# Set RELAY_SECRET (32+ random characters) and RELAY_URL securely in the environment before sending.
 python relay.py send
 ```
 
@@ -45,7 +51,7 @@ header equal to the ID. Return a 2xx response after accepting it.
 - This is an early prototype. Use synthetic data for evaluation. SQLite stores
   addresses in plaintext indefinitely, including sent events. Protect the
   database and backups. Removing rows also removes duplicate history.
-  Configure only a trusted endpoint. No built-in webhook signing or CRM adapter.
+  Configure only a trusted endpoint. Webhook signing is required. See API.md before connecting external services.
 
 ```sql
 SELECT id, attempts, error FROM leads WHERE state = 'failed';
