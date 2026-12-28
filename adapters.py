@@ -6,8 +6,17 @@ import json
 import os
 import re
 import time
+import urllib.error
 import urllib.request
 from urllib.parse import quote, urlsplit
+
+
+class PermanentDeliveryError(OSError):
+    """HTTP 4xx permanent rejection (excluding 429). Do not blindly retry."""
+
+
+class AmbiguousDeliveryError(OSError):
+    """HTTP 5xx or ambiguous post-dispatch state. Hold for operator review."""
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -84,17 +93,24 @@ def destination(kind, endpoint=None):
             headers.update({"X-Relay-Time": stamp,
                             "X-Relay-Signature": signature(secret, stamp, data)})
         req = urllib.request.Request(url, data=data, headers=headers)
-        with client.open(req, timeout=10) as response:
-            if not 200 <= response.status < 300:
-                raise OSError("Unsuccessful delivery")
-            if kind != "webhook":
-                try:
-                    result = json.load(response)
-                    if not isinstance(result, dict) or not result.get(
-                            {"telegram": "ok", "whatsapp": "messages", "sheets": "updates"}[kind]):
-                        raise OSError("Provider rejected request")
-                except ValueError:
-                    raise OSError("Malformed response") from None
+        try:
+            with client.open(req, timeout=10) as response:
+                if not 200 <= response.status < 300:
+                    raise AmbiguousDeliveryError("Unsuccessful delivery")
+                if kind != "webhook":
+                    try:
+                        result = json.load(response)
+                        if not isinstance(result, dict) or not result.get(
+                                {"telegram": "ok", "whatsapp": "messages", "sheets": "updates"}[kind]):
+                            raise AmbiguousDeliveryError("Provider rejected request")
+                    except ValueError:
+                        raise AmbiguousDeliveryError("Malformed response") from None
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429:
+                raise OSError("RateLimited") from exc
+            if exc.code in (400, 401, 403, 404, 422):
+                raise PermanentDeliveryError("HTTP " + str(exc.code)) from exc
+            raise AmbiguousDeliveryError("HTTP " + str(exc.code)) from exc
     return send
 
 
