@@ -54,3 +54,18 @@ class Outbox(unittest.TestCase):
     def test_https(self):
         with self.assertRaises(ValueError):
             relay.webhook("http://example.org")
+
+    def test_pre_dispatch_sending_claim_and_reconcile(self):
+        def crash_mid_send(key, body):
+            row = self.db.execute("SELECT state,attempts FROM leads WHERE id=?", (key,)).fetchone()
+            self.assertEqual(row, ("sending", 1))
+            raise relay.AmbiguousDeliveryError("503")
+        relay.drain(self.db, crash_mid_send, 0)
+        self.assertEqual(self.db.execute("SELECT state FROM leads WHERE id='form-1'").fetchone()[0], "review")
+        self.assertEqual(relay.reconcile(self.db, "form-1", "delivered", 10), "sent")
+
+    def test_permanent_4xx_stops_immediately(self):
+        send = Mock(side_effect=relay.PermanentDeliveryError("HTTP 401"))
+        relay.drain(self.db, send, 0)
+        send.assert_called_once()
+        self.assertEqual(self.db.execute("SELECT state,attempts FROM leads WHERE id='form-1'").fetchone(), ("failed", 1))
